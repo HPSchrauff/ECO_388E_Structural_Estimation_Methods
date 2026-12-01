@@ -165,7 +165,28 @@
 
 \begin{problem}
     \begin{subproblems}
-        \item 
+        \item We might think a women's education level and unobservables impacting whether a woman participates in the work force are related because, for example, we likely think a woman's ``ability'', which is unobserved, impacts both the woman's education level and their work force participation. There are a myriad of other factors one could imagine similar logic applies to, such as location where the woman lives or demographic characteristics. Given that most stories we would believe in this context imply a positive correlation between $x_{2i}$ and $\epsilon_i$, we would expect a positive bias for $\theta_2$. That is, we are overestimating the effect of education level on labor force participation. 
+        
+        \item I was not sure what question this is asking. We can recover the reduced form from the system of two equations, but that is from simply substituting in $x_{2i}$ into the equation for $y_i$. 
+        
+        \item $\rho$ relates how $y_i$ is determined to how $x_{2i}$ is determined. That is, a non-zero $\rho$ is necessary for $x_{2i}$ to be endogenous. Given that we expect a positive correlation between $x_{2i}$ and $\epsilon_i$, this would imply that $\rho$ is positive. Suppose we did allow $z_i$ to enter $y_i$ directly. Then the reduced form becomes 
+        
+        \[
+        \tilde{y_i} =
+         \begin{pmatrix}
+            y_i \\ x_{2i}
+        \end{pmatrix}
+        =
+        \begin{pmatrix}
+            I((\theta_0 + \theta_2\theta_3) + (\theta_1 + \theta_2\theta_4)x_{1i} + (\theta_2\theta_5 + \theta_6)z_i + \theta_2 \eta_i + \epsilon_i > 0) 
+            \\
+            \theta_3 + \theta_3 x_{1i} + \theta_5 z_i + \eta_i
+        \end{pmatrix}
+        \]
+
+        Notice that the coefficient term on $z_i$ in the top row is now $(\theta_2 \theta_5 + \theta_6)$.\footnote{I initially had the incomplete algebra for the reduced form, which led me to have the incorrect intuition for the answer. Chatting with Claude helped me realize where I went wrong. I realized after this that the guidelines for AI use seem to only allow for programming work, so I stopped interacting with Claude for this question.} Without $z_i$ directly entering, this term was $(\theta_2 \theta_5)$. If we believe that $z_i$ is exogenous, the second row lets us recover $\theta_5$. However, where before we could consider $\theta_5$ fixed in the top row to recover $\theta_2$, we can no longer do that because $\theta_6$ is added to $\theta_2 \theta_5$. 
+
+        \item We want to estimate the two-equation model as a function of $f()$ and the normal distributions for the error terms.\footnote{I closely followed the steps outlined here for getting the normal conditional https://stats.stackexchange.com/questions/152906/deriving-likelihood-function-for-iv-probit}
     \end{subproblems}
 \end{problem}
 
