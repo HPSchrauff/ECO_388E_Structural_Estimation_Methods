@@ -186,7 +186,134 @@
 
         Notice that the coefficient term on $z_i$ in the top row is now $(\theta_2 \theta_5 + \theta_6)$.\footnote{I initially had the incomplete algebra for the reduced form, which led me to have the incorrect intuition for the answer. Chatting with Claude helped me realize where I went wrong. I realized after this that the guidelines for AI use seem to only allow for programming work, so I stopped interacting with Claude for this question.} Without $z_i$ directly entering, this term was $(\theta_2 \theta_5)$. If we believe that $z_i$ is exogenous, the second row lets us recover $\theta_5$. However, where before we could consider $\theta_5$ fixed in the top row to recover $\theta_2$, we can no longer do that because $\theta_6$ is added to $\theta_2 \theta_5$. 
 
-        \item We want to estimate the two-equation model as a function of $f()$ and the normal distributions for the error terms.\footnote{I closely followed the steps outlined here for getting the normal conditional https://stats.stackexchange.com/questions/152906/deriving-likelihood-function-for-iv-probit}
+        \item We want to estimate the two-equation model as a function of $f()$ and the normal distributions for the error terms.\footnote{I closely followed the steps outlined here for getting the normal conditional and working through recovering the likelihood function: https://stats.stackexchange.com/questions/152906/deriving-likelihood-function-for-iv-probit} Using the formula for a bivariate normal random variable conditional on another normal random variable, we recover
+        
+        \[
+        \epsilon_i | \eta_i \sim N\left(\frac{\rho}{\sigma_{\eta}^2}\eta_, 1 - \frac{\rho^2}{\sigma_{\eta}^2}\right)
+        \]
+
+        This implies that $\epsilon_i = \frac{\rho}{\sigma_{\eta}^2}\eta_i + \xi_i$ where $\xi_i \sim N(0, 1 - \frac{\rho^2}{\sigma_{\eta}^2})$. Substituting this into system of equations, it follows that 
+
+        \begin{align*}
+            y_i &= I(\theta_0 + \theta_1 x_{1i} + \theta_2x_{2i} + \epsilon_i > 0) \\
+            &= I(\theta_0 + \theta_1 x_{1i} + \theta_2x_{2i} + \frac{\rho}{\sigma_{\eta}^2}\eta_i + \xi_i > 0) \\
+            &= I(\theta_0 + \theta_1 x_{1i} + \theta_2x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_5 z_i) + \xi_i > 0)
+        \end{align*}
+
+        Following Dan's suggestion, we use the fact that $f(y_i, x_{2i}) = f(y_i \mid x_{2i}) f(x_{2i})$ (where the marginal distribution of $\eta_i \sim N(0, \sigma_{\eta}^2) \implies f(x_{2i}) = \phi\left(\frac{x_{2i} - \theta_3 - \theta_4 x_{1i} - \theta_5 z_i}{\sigma_\eta}\right)$, with $\phi$ the pdf of the standard normal). This allows us to write the likelihood function as 
+
+        \begin{align*}
+            \mathcal{L}(y_i, x_{2i}) &= \prod_{i=1}^{n} P(y_i = 1)^{y_i} P(y_i = 0)^{1 - y_i}\phi\left(\frac{x_{2i} - \theta_3 - \theta_4 x_{1i} - \theta_5 z_i}{\sigma_\eta}\right) \\
+        \end{align*}
+
+        We can use the property of $\frac{\xi_i}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}}$ being a standard normal distribution to further express the probabilities above as:
+
+        \begin{align*}
+            P(y_i = 1) &= P(\theta_0 + \theta_1 x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i) + \xi_i > 0) \\
+            &= P(\xi_i > -(\theta_0 + \theta_1 x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i))) \\
+            &= P\left(\frac{\xi_i}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}} > -\frac{\theta_0 + \theta_1 x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i)}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}}\right) \\
+            &= 1 - \Phi\left(-\frac{\theta_0 + \theta_1 x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i)}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}}\right) \\
+            &=\Phi\left(\frac{\theta_0 + \theta_1 x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i)}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}}\right)
+        \end{align*}
+
+        Substituting this into the likelihood equation above and recognizing that $P(y_i = 0)$ is simply $1 - P(y_i = 1)$, we recover an estimable likelihood given a set of data. 
+
+        \item The new system of equations places an unobservable, unit-varying term $\tau_i$ that is mediated by the new parameter $\sigma_{\tau}$ to impact labor force participation through a woman's age. One interpretation is the following: as a woman ages, she may gain (unobserved) experiences that impact her ability to work, and this impact is only able to impact work through interacting with the woman's age. 
+        
+        \item We take the same model as above, only now 
+        
+        $$y_i = I(\theta_0 + (\theta_1 + \sigma_{\tau}\tau_i)x_{1i} + \theta_2 x_{2i} + \epsilon_i > 0)$$
+
+        Our end goal is still estimating a joint likelihood of $(y_i, x_{2i})$. Note that the marginal density of $x_{2i}$ remains unchanged in the new model. The challenge is to alter how $f(y_i | x_{2i})$ is calculated since $y_i$ has the new unobservable. We want to solve the model using simulated maximum likelihood (although I think this is not actually required for this model). So, for each unit $i$, we draw a large amount of simulations, $S$, drawing $\tau_i$ from the lognormal distribution. Then, we integrate out $\tau_i$. The procedure implies the following: 
+
+        \begin{align*}
+            P(y_i = 1 | x_i, \theta) &= P(\theta_0 + (\theta_1 + \sigma_{\tau}\tau_i)x_{1i} + \theta_2 x_{2i} + \epsilon_i > 0) \\
+            &= P(\theta_0 + (\theta_1 + \sigma_{\tau}\tau_i)x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i) + \xi_i > 0) \\
+            &= \Phi\left(\frac{\theta_0 + (\theta_1 + \sigma_{\tau}\tau_i)x_{1i} + \theta_2 x_{2i} + \frac{\rho}{\sigma_{\eta}^2}(x_{2i} - \theta_3 - \theta_4x_{1i} - \theta_5 z_i)}{\sqrt{1 - \frac{\rho^2}{\sigma_{\eta}^2}}}\right) \\ 
+            &:= \Phi(x_i; \theta, \tau_i, z_i)\\
+            &\implies P(y_i = 1 | x_i, \theta, \tau_i) = \int \Phi(x_i; \theta, \tau_i, z_i) f(\tau) \, d\tau \\
+            &\approx \frac{1}{S}\sum_S \Phi(x_i; \theta, \tau_i, z_i)
+        \end{align*}
+
+        where the third equality follows from part (d). We can then use exactly the same expression for likelihood in part (d) with the new $P(y_i = 1)$. 
+
+        \item We need at least 9 moments to identity the 9 parameters, namely: $\theta_0, \theta_1, \theta_2, \theta_3, \theta_4, \theta_5, \sigma_{\tau}, \rho, \sigma_{\eta}$. Note that $\rho$ and $\sigma_{\eta}$ are covariance parameters while the others enter the model linearly. So, we will need to capture both of these in our moment conditions. Below, the expectation of $y$ can be derived using the standard normal cdf in part (f). 
+        
+        \[
+        E\begin{bmatrix}
+            
+            \begin{pmatrix}
+                y - E(y | x_{1i}, x_{2i}, z_i)
+            \end{pmatrix}
+            \otimes 
+            \begin{pmatrix}
+                1 \\ x_{1i} \\ x_{2i} \\ z_i^2 \\ x_{1i} + x_{2i} \\ \exp(z_i x_{1i} x_{2i})
+            \end{pmatrix}
+            
+            \\
+
+            x_{2i} - E(x_{2i} | x_{1i}, z_i; \theta)
+
+            \otimes 
+            \begin{pmatrix}
+                1 \\ x_{1i} \\ z_i
+            \end{pmatrix}
+
+            \\
+
+            x_{2i}^2 - E(x_{2i}^2 | x_{1i}, z_i; \theta)
+
+        \end{bmatrix}
+        = 0 
+        \]
+
+        The $\theta$ parameters in $y_i$ are identified by the first three moment conditions. The next moment is intended to capture $\rho$. We cannot simply include a squared term here, since $y$ is binary. 
+        The variance of $\eta_i$ is identified in the last moment condition. The linear parameters for $x_{2i}$ are identified in the second set of moments. The fifth and sixth moments are intended to capture the $\sigma_{\tau}$ parameter. However, there is a fundamental issue with this estimation technique. We have to estimate a parameter that enters a model linearly. But there are not enough random variables to have a linear moment condition. I opted for one linear combination of $x_{1i}$ and $x_{2i}$ and one exponential product of the explanatory variables, although I do not think in practice this would give us enough identifying power. In total, there are 10 moment conditions, so the model is over-identified. Intuitively, this could help with the identification issue. 
+
+        \item The SML estimator allows us to take advantage of specifying the entire distribution of the error terms, whereas MSM only exploits the expectation of the variables. This leads to SML being more efficient than MSM. Of course, the downside is that we must believe we have correctly specified the distribution of the error terms up to parameters. 
+        
+        \item Given that I integrated out one of the unobservables to recover $P(y_i = 1)$, I think the simulated moments are smooth functions of $\theta$. 
+        
+        \item Recall that $\tau_i$ is the additively separable impact of a woman's age on her workforce participation. We can use a similar argument from part (a) to conclude it's reasonable that $\tau$ is correlated with $\eta$. Recall that $\eta$ unobserved factors that influence a woman's education level apart from age (e.g. ability). It is likely that the unobservable that impact a woman's education, apart from her age and parents' education, will impact her decision to enter the workforce, with the effect being mediated through her age. 
+        
+        \item To produce consistent estimates, the package requires that the error terms $\epsilon_i$ and $\eta_i$ are iid (or at least identically distributed with robust standard errors). Further, There must be at least as many additional instruments as there are endogenous variables. We cannot use the command to estimate the model in part (f) because the error term is no longer additively separable relative to the endogenous variables and the exogenous variables, but instead comes through $\sigma_{\tau}\tau_ix_{1i}$. That is,m the $\gamma$ term, to use the documentation's notation, is no longer only structural parameters but includes error terms as well. 
+    \end{subproblems}
+\end{problem}
+
+
+\begin{problem}
+    \begin{subproblems}
+
+        \item The question boils down to showing that
+
+        $$P(y_{i1}, ..., y_{iT} | p_{i1}, ..., p_{iT}, y_{i0}, \alpha_i; \theta) = \prod_{t=1}^{T}P(y_{it} | p_{it}, y_{i, t-1}, \alpha_i; \theta)$$
+
+        Observe that the LHS can be decomposed immediately into 
+
+        \begin{align*}
+            P(y_{i1}, ..., y_{iT} | p_{i1}, ..., p_{iT}, y_{i0}, \alpha_i; \theta) &= P(y_{iT} | p_{i1}, ..., p_{iT}, y_{i0}, ..., y_{i,T-1}, \alpha_i; \theta) \times
+            \\  
+            &P(y_{i,T-1} | p_{i1}, ..., p_{i,T-1}, y_{i0}, ..., y_{i,T-2}, \alpha_i; \theta)\times\dots P(y_{i,1} | p_{i1}, y_{i0}, \alpha_i; \theta)
+        \end{align*}
+
+        We claim that we can reduce the conditional variables to just the time $t$ values. For price, this follows since the consumer's purchase decision in time $t$ depends only on the price at time $t$. Thus, we can simply the above to 
+        \begin{align*}
+            P(y_{i1}, ..., y_{iT} | p_{i1}, ..., p_{iT}, y_{i0}, \alpha_i; \theta) &= P(y_{iT} | p_{iT}, y_{i0}, ..., y_{i,T-1}, \alpha_i; \theta) \times
+            \\  
+            &P(y_{i,T-1} | p_{i,T-1}, y_{i0}, ..., y_{i,T-2}, \alpha_i; \theta)\times\dots P(y_{i,1} | p_{i1}, y_{i0}, \alpha_i; \theta)
+        \end{align*}
+
+        Next, observe that the purchase decision, with respect to past decisions, only depends on last periods decision. So, for each $t$, the only information needed to evaluate whether the consumer purchased the good is $y_{i, t-1}$, after we condition on price and the constant random effect. That is, $y_{i,t}$ is independent of $y_{i, t-k}$ for $k > 1$ and hence 
+
+        $$P(y_{i,t} | p_{i,t}, y_{i, t-1}, \alpha_i; \theta) =  P(y_{it} | p_{i1}, ..., p_{it}, y_{i0}, ..., y_{i,t-1}, \alpha_i; \theta)$$
+
+        immediately implying the desired result. 
+
+
+        \item Without conditioning on $\alpha_i$, the equality does not hold. This is because there is a unit-level fixed unobservable that is systematically increasing or decreasing the likelihood of purchase for a unit. Hence the likelihood a researcher observes a panel of choices for an individual is not the product of each periods likelihood, since there is a background, time-invariant correlation among purchase choices. 
+        
+        \item 
+
     \end{subproblems}
 \end{problem}
 
