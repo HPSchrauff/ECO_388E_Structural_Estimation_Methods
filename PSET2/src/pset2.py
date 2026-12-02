@@ -16,6 +16,9 @@ from statsmodels.discrete.discrete_model import Probit
 from statsmodels.discrete.discrete_model import Logit
 from statsmodels.base.model import GenericLikelihoodModel
 from scipy.optimize import root
+from scipy.special import logsumexp
+import time
+from joblib import Parallel, delayed
 
 MAIN = Path(__file__).resolve().parents[1]
 
@@ -39,7 +42,7 @@ random.seed(20)
 ps2_dat = pd.read_csv(
     DATA / "ps2.dat", 
     sep = "\s\s", 
-    header = 0, 
+    header = None, 
     names = ['labor_force_dummy', 'age', 'educ', 'mean_parental_educ'],
     engine="python"
 )
@@ -244,3 +247,191 @@ table_1c.to_latex(OUTPUT / "table_1c_logit.tex", column_format="lc")
 
 logit_ratio = logit_theta_hats[1] / logit_theta_hats[2]
 probit_ratio = probit_ml.x[1] / probit_ml.x[2]
+
+###################
+#### 2.d ####
+###################
+
+sim3_dat = pd.read_csv(
+    DATA / "sim3.dat",
+    sep=r"\s+",
+    header=None,
+    names=['i', 't', 'y', 'p'],
+)
+
+sim3_dat = sim3_dat.sort_values(['i', 't'])
+
+# lagged purchase decision, using y_i0 = 0 for the first week
+sim3_dat['y_lag'] = sim3_dat.groupby('i')['y'].shift(1).fillna(0)
+
+# reshape into N x T arrays (assumes every consumer is observed in every week)
+Y3 = sim3_dat.pivot(index='i', columns='t', values='y').to_numpy()
+P3 = sim3_dat.pivot(index='i', columns='t', values='p').to_numpy()
+Ylag3 = sim3_dat.pivot(index='i', columns='t', values='y_lag').to_numpy()
+
+N3, T3 = Y3.shape
+S = 1000
+
+# different N(0,1) draws for each consumer, drawn once and held fixed during estimation
+rng = np.random.default_rng(20)
+alpha_draws = rng.standard_normal((N3, S))
+
+def sim_loglik_i(params, y, p, y_lag, alpha):
+    theta_0, theta_1, theta_2, sigma_alpha = params
+
+    # utility index for each consumer, draw, and week: N x S x T
+    v = (theta_0 + theta_1 * p + theta_2 * y_lag)[:, None, :] + sigma_alpha * alpha[:, :, None]
+
+    # log of the logit probability of each observed choice, summed over weeks: N x S
+    log_prob_seq = np.sum(
+        y[:, None, :] * -np.logaddexp(0, -v)
+        + (1 - y[:, None, :]) * -np.logaddexp(0, v),
+        axis=2
+    )
+
+    # log of the average over draws (the simulated L_i), one per consumer: N
+    return logsumexp(log_prob_seq, axis=1) - np.log(alpha.shape[1])
+
+def sim_neg_loglik(params, *args):
+    return -np.sum(sim_loglik_i(params, *args))
+
+init_params_3 = np.array([0.0, 0.0, 0.0, 1.0])
+
+sml = minimize(
+    sim_neg_loglik,
+    init_params_3,
+    args=(Y3, P3, Ylag3, alpha_draws),
+    method='BFGS'
+)
+
+# standard errors: outer product of per-consumer scores, as in 1a
+def gradient_i(f, params, *args, h=1.e-6):
+    G = np.zeros((len(f(params, *args)), len(params)))
+    for k in range(len(params)):
+        param_plus, params_minus = params.copy(), params.copy()
+        param_plus[k] += h
+        params_minus[k] -= h
+        G[:, k] = (f(param_plus, *args) - f(params_minus, *args)) / (2 * h)
+    return G
+
+G3 = gradient_i(sim_loglik_i, sml.x, Y3, P3, Ylag3, alpha_draws)
+var_sml = np.linalg.inv(G3.T @ G3)
+se_sml = np.sqrt(np.diag(var_sml))
+
+print(sml.message)
+print("Estimates:", sml.x)
+print("SEs:      ", se_sml)
+
+rows = []
+for est, se in zip(sml.x, se_sml):
+    rows += [f"{est:.3f}", f"({se:.3f})"]
+
+table_3d = pd.DataFrame(
+    {"SML": rows},
+    index=["Constant", "", "Price", "", "Lagged purchase", "", r"$\sigma_\alpha$", ""],
+)
+
+table_3d.to_latex(OUTPUT / "table_3d_sml.tex", column_format="lc", escape=False)
+
+###################
+#### 3.g ####
+###################
+
+def logit_loglik_i(params, y, p, y_lag):
+    theta_0, theta_1, theta_2 = params
+
+    # utility index for each consumer and week: N x T
+    v = theta_0 + theta_1 * p + theta_2 * y_lag
+
+    # log logit probability of each observed choice, summed over weeks: N
+    return np.sum(
+        y * -np.logaddexp(0, -v)
+        + (1 - y) * -np.logaddexp(0, v),
+        axis=1
+    )
+
+def logit_neg_loglik(params, *args):
+    return -np.sum(logit_loglik_i(params, *args))
+
+ml_nosig = minimize(
+    logit_neg_loglik,
+    np.array([0.0, 0.0, 0.0]),
+    args=(Y3, P3, Ylag3),
+    method='BFGS'
+)
+
+# standard errors: outer product of per-consumer scores, as in 3d
+G3g = gradient_i(logit_loglik_i, ml_nosig.x, Y3, P3, Ylag3)
+var_nosig = np.linalg.inv(G3g.T @ G3g)
+se_nosig = np.sqrt(np.diag(var_nosig))
+
+print(ml_nosig.message)
+print("Estimates:", ml_nosig.x)
+print("SEs:      ", se_nosig)
+
+rows = []
+for est, se in zip(ml_nosig.x, se_nosig):
+    rows += [f"{est:.3f}", f"({se:.3f})"]
+
+table_3g = pd.DataFrame(
+    {"ML, $\\sigma_\\alpha = 0$": rows},
+    index=["Constant", "", "Price", "", "Lagged purchase", ""],
+)
+
+table_3g.to_latex(OUTPUT / "table_3g_nosigma.tex", column_format="lc", escape=False)
+
+###################
+#### 3.h ####
+###################
+
+X_lpm = sm.add_constant(sim3_dat[['p', 'y_lag']])
+
+lpm = sm.OLS(sim3_dat['y'], X_lpm).fit(
+    cov_type='cluster',
+    cov_kwds={'groups': sim3_dat['i']}
+)
+
+print(lpm.summary())
+
+###################
+#### 3.i ####
+###################
+
+S_big = 1_000_000
+
+def sim_loglik_one(params, y_i, p_i, ylag_i, i, S, block=100_000, seed=20):
+    theta_0, theta_1, theta_2, sigma_alpha = params
+
+    # deterministic part of utility for consumer i: length T
+    base = theta_0 + theta_1 * p_i + theta_2 * ylag_i
+
+    # consumer-specific seed: same draws on every call, different draws across consumers
+    rng = np.random.default_rng([seed, i])
+
+    log_prob_seq = np.empty(S)
+    for start in range(0, S, block):
+        a = rng.standard_normal(min(block, S - start))
+        v = base[None, :] + sigma_alpha * a[:, None]  # block x T
+        log_prob_seq[start:start + len(a)] = np.sum(
+            y_i * -np.logaddexp(0, -v) + (1 - y_i) * -np.logaddexp(0, v),
+            axis=1
+        )
+
+    return logsumexp(log_prob_seq) - np.log(S)
+
+# serial
+t0 = time.perf_counter()
+ll_serial = sum(
+    sim_loglik_one(sml.x, Y3[n], P3[n], Ylag3[n], n, S_big) for n in range(N3)
+)
+time_serial = time.perf_counter() - t0
+
+# parallel: consumers split across all available cores
+t0 = time.perf_counter()
+ll_parallel = sum(Parallel(n_jobs=-1)(
+    delayed(sim_loglik_one)(sml.x, Y3[n], P3[n], Ylag3[n], n, S_big) for n in range(N3)
+))
+time_parallel = time.perf_counter() - t0
+
+print(f"Serial:   {time_serial:.2f} seconds")
+print(f"Parallel: {time_parallel:.2f} seconds")

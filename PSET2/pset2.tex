@@ -13,6 +13,7 @@
 \usepackage{tikz}
 \usepackage{hyperref}
 \usepackage{booktabs}
+\usepackage{pdfpages}
 \pagestyle{fancy}
 
 \newcommand{\R}{\mathbb{R}}
@@ -312,12 +313,39 @@
 
         \item Without conditioning on $\alpha_i$, the equality does not hold. This is because there is a unit-level fixed unobservable that is systematically increasing or decreasing the likelihood of purchase for a unit. Hence the likelihood a researcher observes a panel of choices for an individual is not the product of each periods likelihood, since there is a background, time-invariant correlation among purchase choices. 
         
-        \item $\epsilon_{it}$ being the logit error gives rise to $P(y_{i,t} = y) = \frac{\exp(\theta X_i y)}{1 + \exp(\theta X_i)}$\footnote{see, for example, https://en.wikipedia.org/wiki/Logistic_regression}. Since $y_{i,t}$ is binary, the summation term corresponds exactly to the probabilities for $y_{i,t}=0,1$. 
+        \item $\epsilon_{it}$ being the logit error gives rise to $P(y_{i,t} = y) = \frac{\exp(\theta X_i y)}{1 + \exp(\theta X_i)}$\footnote{see, for example, \url{https://en.wikipedia.org/wiki/Logistic_regression}}. Since $y_{i,t}$ is binary, the summation term corresponds exactly to the probabilities for $y_{i,t}=0,1$. 
         
-        \item 
+        \item The estimates from simulated maximum likelihood (SML):
+        
+        \begin{table}[H]
+            \centering 
+            \caption{SML Estimates}
+            \label{tab:SML}
+            \input{output/table_3d_sml.tex}
+        \end{table}
+
+        \item It seems that the unobserved heterogeneity impacts the decision to purchase goods more than whether the unit purchased a good last time period based on the estimates recovered in part (d). 
+        
+        \item One thought is to estimate the model with $\sigma_{\alpha} = 0$ and another where the lagged purchase coefficient is set to zero. Then compare the R-squared between the two models. 
+        
+        \item The estimates from the SML (noting there is in fact no simulation) where $\sigma_{\alpha} = 0$: 
+        
+        \begin{table}[H]
+            \centering 
+            \caption{SML Estimates}
+            \label{tab:SML_alpha_zero}
+            \input{output/table_3g_nosigma.tex}
+        \end{table}
+
+        The estimate for $\theta_2$ has essentially doubled. This is because, effectively, setting $\sigma_{\alpha}=0$ creates an omitted variable bias problem. We see ex-post that the bias is upward i.e., we are overestimating $\theta_2$. This is because there is a positive correlation between agent heterogeneity and purchasing decisions across periods, most relevant being $t$ and $t-1$. 
+
+        \item Using a linear probability model with $\sigma_{\alpha}=0$, we recover a statistically significant estimate for $\theta_2$. This implies that we can reject the null hypothesis. 
+        
+        \item I ran the code with and without parallelization to estimate the model with the increased number of simulations. Then, I compared the time it took to run. The non-parallel version took 288 seconds, whereas the parallel version took 43 seconds. 
 
     \end{subproblems}
 \end{problem}
 
+\includepdf[pages=-]{output/claude_chat_metrics.pdf}
 
 \end{document}
